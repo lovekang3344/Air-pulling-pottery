@@ -3,6 +3,9 @@ const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmark
 
 const PINCH_ENTER = 0.42;
 const PINCH_EXIT = 0.60;
+const PINCH_CONFIRM = 3;
+const MAX_STEP_RADIUS = 0.12;
+const MAX_STEP_HEIGHT = 0.06;
 const HAND_RADIUS_SENS = 1.5;
 const HAND_HEIGHT_SENS = 1.8;
 const POINTER_RADIUS_SENS = 1.35;
@@ -10,6 +13,10 @@ const POINTER_HEIGHT_SENS = 1.6;
 
 function dist(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
 }
 
 function isCurled(lm, tip, mcp) {
@@ -43,6 +50,9 @@ export class GestureController {
 
     this.mode = 'pointer';
     this.pointerMode = 'sculpt';
+    this.gesture = 'idle';
+    this.blocked = false;
+    this.pinchFrames = 0;
     this.active = false;
     this.painting = false;
     this.visible = false;
@@ -199,6 +209,8 @@ export class GestureController {
       this.stream = null;
     }
     this.video = null;
+    this.gesture = 'idle';
+    this.pinchFrames = 0;
     this.active = false;
     this.painting = false;
     this.lastPaintUV = null;
@@ -261,6 +273,9 @@ export class GestureController {
     }
     const lm = result.landmarks?.[0];
     if (!lm) {
+      this.gesture = 'idle';
+      this.blocked = false;
+      this.pinchFrames = 0;
       this.active = false;
       this.painting = false;
       this.lastPaintUV = null;
@@ -272,15 +287,37 @@ export class GestureController {
     const pinch = dist(lm[4], lm[8]) / palm;
     const pinchFocusX = 1 - (lm[4].x + lm[8].x) / 2;
     const pinchFocusY = (lm[4].y + lm[8].y) / 2;
+    const openHand = !fist && pinch > PINCH_EXIT;
 
-    if (fist) {
+    cmd.visible = true;
+    cmd.focusX = pinchFocusX;
+    cmd.focusY = pinchFocusY;
+
+    if (openHand) {
+      this.gesture = 'idle';
+      this.blocked = false;
+      this.pinchFrames = 0;
+    } else if (fist) {
+      this.gesture = 'fist';
+      this.blocked = true;
+      this.pinchFrames = 0;
+    } else if (this.gesture === 'fist') {
+      this.gesture = 'idle';
+      this.pinchFrames = 0;
+    } else if (this.gesture === 'pinch') {
+      // 保持捏合塑形，直到张开手掌（由 openHand 退出）
+    } else if (!this.blocked && pinch < PINCH_ENTER && isPinchPose(lm)) {
+      this.pinchFrames++;
+      if (this.pinchFrames >= PINCH_CONFIRM) {
+        this.gesture = 'pinch';
+      }
+    } else {
+      this.pinchFrames = 0;
+    }
+
+    if (this.gesture === 'fist') {
       this.active = false;
-      const fx = pinchFocusX;
-      const fy = pinchFocusY;
-      const uv = this.scene.paintUVFromScreen(fx, fy);
-      cmd.visible = true;
-      cmd.focusX = fx;
-      cmd.focusY = fy;
+      const uv = this.scene.paintUVFromScreen(pinchFocusX, pinchFocusY);
       cmd.paint = true;
       cmd.paintFrom = this.lastPaintUV;
       cmd.paintTo = uv;
@@ -293,33 +330,27 @@ export class GestureController {
 
     this.painting = false;
     this.lastPaintUV = null;
-
-    if (!this.active && pinch < PINCH_ENTER && isPinchPose(lm)) {
-      this.active = true;
-      this.prevX = pinchFocusX;
-      this.prevY = pinchFocusY;
-      this.grabSide = pinchFocusX >= 0.5 ? 1 : -1;
-      this.grabIndex = Math.round(this.scene.clay.anchorIndex(this._tFromY(pinchFocusY)));
-    } else if (this.active && pinch > PINCH_EXIT) {
-      this.active = false;
-    }
-
-    cmd.visible = true;
-    cmd.focusX = pinchFocusX;
-    cmd.focusY = pinchFocusY;
     cmd.t = this._tFromY(pinchFocusY);
 
-    if (this.active) {
+    if (this.gesture === 'pinch') {
+      if (!this.active) {
+        this.active = true;
+        this.prevX = pinchFocusX;
+        this.prevY = pinchFocusY;
+        this.grabSide = pinchFocusX >= 0.5 ? 1 : -1;
+        this.grabIndex = Math.round(this.scene.clay.anchorIndex(this._tFromY(pinchFocusY)));
+      }
       const dx = pinchFocusX - this.prevX;
       const dy = pinchFocusY - this.prevY;
-      cmd.dRadius = dx * this.grabSide * HAND_RADIUS_SENS;
-      cmd.dHeight = -dy * HAND_HEIGHT_SENS;
+      cmd.dRadius = clamp(dx * this.grabSide * HAND_RADIUS_SENS, -MAX_STEP_RADIUS, MAX_STEP_RADIUS);
+      cmd.dHeight = clamp(-dy * HAND_HEIGHT_SENS, -MAX_STEP_HEIGHT, MAX_STEP_HEIGHT);
       cmd.anchorT = this.scene.clay.indexToT(this.grabIndex);
       cmd.active = true;
       cmd.kind = this._kindOf(cmd.dRadius, cmd.dHeight);
       this.prevX = pinchFocusX;
       this.prevY = pinchFocusY;
     } else {
+      this.active = false;
       cmd.kind = 'ready';
     }
     return cmd;
