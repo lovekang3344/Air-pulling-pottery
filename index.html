@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#f3e6d6" />
+    <title>空气捏陶 · 隔空捏出你的陶器</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div class="workshop-bg" aria-hidden="true">
+        <div class="window-glow"></div>
+        <div class="shelf shelf-left"></div>
+        <div class="shelf shelf-right"></div>
+        <div class="table-surface"></div>
+      </div>
+
+      <canvas id="stage"></canvas>
+
+      <div id="reticle" class="reticle" aria-hidden="true">
+        <span class="reticle-dot"></span>
+      </div>
+
+      <header class="top-bar">
+        <div class="brand">
+          <span class="brand-mark"></span>
+          <div>
+            <h1>空气捏陶</h1>
+            <p>隔空捏出独一无二的陶器</p>
+          </div>
+        </div>
+        <button id="hand-toggle" class="chip-btn" type="button">
+          <span class="chip-dot"></span><span id="hand-toggle-label">开启手势</span>
+        </button>
+      </header>
+
+      <div id="status" class="status-pill" role="status">按住屏幕拖动即可塑形</div>
+
+      <footer class="toolbar">
+        <button id="btn-mode" class="tool-btn" type="button">
+          <span class="tool-icon mode-icon"></span>
+          <span id="mode-label">塑形</span>
+        </button>
+        <button id="btn-color" class="tool-btn" type="button">
+          <span class="tool-icon color-icon"></span>
+          <span>陶土颜色</span>
+        </button>
+        <button id="btn-texture" class="tool-btn" type="button">
+          <span class="tool-icon texture-icon"></span>
+          <span>纹理</span>
+        </button>
+        <button id="btn-photo" class="tool-btn primary" type="button">
+          <span class="tool-icon photo-icon"></span>
+          <span>合照保存</span>
+        </button>
+      </footer>
+
+      <section id="panel-color" class="panel" hidden>
+        <div class="panel-head"><h2>选画笔颜色</h2><button class="panel-close" type="button" data-close>完成</button></div>
+        <div id="swatches" class="swatches"></div>
+        <label class="custom-color">自定义颜色 <input id="custom-color" type="color" value="#c26b4a" /></label>
+        <div id="brush-toggles" class="texture-list brush-toggles"></div>
+        <button id="btn-base-color" class="btn-base-color" type="button">把当前颜色铺满整件</button>
+      </section>
+
+      <section id="panel-texture" class="panel" hidden>
+        <div class="panel-head"><h2>叠加表面纹理</h2><button class="panel-close" type="button" data-close>完成</button></div>
+        <div id="texture-toggles" class="texture-list"></div>
+      </section>
+
+      <div id="intro" class="intro">
+        <div class="intro-card">
+          <div class="intro-badge">创意工坊</div>
+          <h2>隔空捏一团属于你的陶土</h2>
+          <p class="intro-sub">泥团正在转盘上慢慢旋转，用手势或手指把它捏成喜欢的样子。</p>
+          <ol class="intro-steps">
+            <li><span class="step-num">1</span><div><strong>双指捏合抓握</strong><small>锁定陶坯上的作用点，松开即结束</small></div></li>
+            <li><span class="step-num">2</span><div><strong>往内推 / 往外拉</strong><small>压缩变细，撑开变宽</small></div></li>
+            <li><span class="step-num">3</span><div><strong>往上拽 / 往下拽</strong><small>拉高或压矮，作用点跟着手走</small></div></li>
+            <li><span class="step-num">4</span><div><strong>握拳涂色</strong><small>在下方选好颜色或颗粒笔，握拳开始画、松开手掌停笔</small></div></li>
+          </ol>
+          <p class="privacy-note">摄像头画面不会显示在页面上，也不会上传；仅在点「开启手势」或「合照」时于本地使用。</p>
+          <div class="intro-actions">
+            <button id="intro-start" class="btn-secondary" type="button">先用手指玩</button>
+            <button id="intro-hand" class="btn-primary" type="button">开启手势塑形</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast" class="toast" hidden></div>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
