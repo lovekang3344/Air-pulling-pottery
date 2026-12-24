@@ -94,11 +94,19 @@ let last = performance.now();
 function loop(now) {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
+  try {
+    tick(dt);
+  } catch (err) {
+    console.error('[空气捏陶] 渲染帧出错:', err);
+  }
+  requestAnimationFrame(loop);
+}
+
+function tick(dt) {
 
   if (photoActive) {
     scene.update(dt);
     scene.render();
-    requestAnimationFrame(loop);
     return;
   }
 
@@ -119,7 +127,6 @@ function loop(now) {
         ui.setStatus('捏断了', false);
         scene.update(dt);
         scene.render();
-        requestAnimationFrame(loop);
         return;
       }
     }
@@ -143,6 +150,5 @@ function loop(now) {
 
   scene.update(dt);
   scene.render();
-  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

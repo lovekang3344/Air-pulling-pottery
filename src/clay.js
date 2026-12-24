@@ -143,7 +143,7 @@ export class Clay {
       const dyOld = Math.max(oldYs[i1] - oldYs[i0], 1e-4);
       const dyNew = Math.max(this.ys[i1] - this.ys[i0], 1e-4);
       const ratio = THREE.MathUtils.clamp(Math.sqrt(dyOld / dyNew), 0.45, 1.45);
-      this.radii[i] = THREE.MathUtils.clamp(this.radii[i] * THREE.MathUtils.lerp(1, ratio, 0.7), MIN_RADIUS, MAX_RADIUS);
+      this.radii[i] = THREE.MathUtils.clamp(this.radii[i] * THREE.MathUtils.lerp(1, ratio, 0.7), TIP_RADIUS, MAX_RADIUS);
     }
     this._smoothRadii(0.15);
   }
