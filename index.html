@@ -30,9 +30,13 @@
             <p>隔空捏出独一无二的陶器</p>
           </div>
         </div>
-        <button id="hand-toggle" class="chip-btn" type="button">
-          <span class="chip-dot"></span><span id="hand-toggle-label">开启手势</span>
-        </button>
+        <div class="top-actions">
+          <button id="btn-guide" class="icon-btn" type="button" aria-label="玩法说明" title="玩法说明">?</button>
+          <button id="btn-reset" class="icon-btn" type="button" aria-label="重新捏陶" title="重新捏陶">↺</button>
+          <button id="hand-toggle" class="chip-btn" type="button">
+            <span class="chip-dot"></span><span id="hand-toggle-label">开启手势</span>
+          </button>
+        </div>
       </header>
 
       <div id="status" class="status-pill" role="status">按住屏幕拖动即可塑形</div>
@@ -74,12 +78,7 @@
           <div class="intro-badge">创意工坊</div>
           <h2>隔空捏一团属于你的陶土</h2>
           <p class="intro-sub">泥团正在转盘上慢慢旋转，用手势或手指把它捏成喜欢的样子。</p>
-          <ol class="intro-steps">
-            <li><span class="step-num">1</span><div><strong>双指捏合抓握</strong><small>锁定陶坯上的作用点，松开即结束</small></div></li>
-            <li><span class="step-num">2</span><div><strong>往内推 / 往外拉</strong><small>压缩变细，撑开变宽</small></div></li>
-            <li><span class="step-num">3</span><div><strong>往上拽 / 往下拽</strong><small>拉高或压矮，作用点跟着手走</small></div></li>
-            <li><span class="step-num">4</span><div><strong>握拳涂色</strong><small>在下方选好颜色或颗粒笔，握拳开始画、松开手掌停笔</small></div></li>
-          </ol>
+          <ol id="comic-steps" class="comic-steps"></ol>
           <p class="privacy-note">摄像头画面不会显示在页面上，也不会上传；仅在点「开启手势」或「合照」时于本地使用。</p>
           <div class="intro-actions">
             <button id="intro-start" class="btn-secondary" type="button">先用手指玩</button>
@@ -95,6 +94,18 @@
           <p class="intro-sub">捏尖可以，但中间收得太细就撑不住上面的陶土。重新揉一团再试试吧。</p>
           <div class="intro-actions">
             <button id="broken-restart" class="btn-primary" type="button">重新捏一个</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="confirm-reset" class="intro" hidden>
+        <div class="intro-card broken-card">
+          <div class="intro-badge">重新捏陶</div>
+          <h2>确定要重新开始吗？</h2>
+          <p class="intro-sub">当前的陶坯、颜色和涂写都会清空，恢复成最初的泥团。</p>
+          <div class="intro-actions">
+            <button id="confirm-cancel" class="btn-secondary" type="button">取消</button>
+            <button id="confirm-ok" class="btn-primary" type="button">确定重捏</button>
           </div>
         </div>
       </div>

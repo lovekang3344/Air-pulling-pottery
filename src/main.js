@@ -4,6 +4,7 @@ import { WorkshopScene } from './scene.js';
 import { GestureController } from './gesture.js';
 import { UI } from './ui.js';
 import { PhotoPreview } from './photo.js';
+import { ClayStorage } from './storage.js';
 
 const canvas = document.getElementById('stage');
 const clay = new Clay();
@@ -13,6 +14,13 @@ const scene = new WorkshopScene(canvas, clay, appearance);
 let ui;
 let photoActive = false;
 const brokenEl = document.getElementById('broken');
+const confirmEl = document.getElementById('confirm-reset');
+
+const storage = new ClayStorage({
+  clay,
+  appearance,
+  onPaintRestored: () => ui?.syncBrush(),
+});
 
 const gesture = new GestureController({
   canvas,
@@ -35,8 +43,29 @@ const photo = new PhotoPreview({
   },
 });
 
+function resetClay() {
+  clay.reset();
+  appearance.paintCtx.clearRect(0, 0, appearance.paintCanvas.width, appearance.paintCanvas.height);
+  appearance.color = '#c26b4a';
+  appearance.brushColor = '#c26b4a';
+  appearance.speckleBrush = false;
+  appearance.textures = { rings: true, speckles: false, glaze: false };
+  appearance.drawBase();
+  appearance.composite();
+  scene.syncClay();
+  storage.clear();
+  brokenEl.hidden = true;
+  confirmEl.hidden = true;
+  ui.syncBrush();
+  ui.syncTextures();
+  ui.setStatus('双指捏合塑形 · 握拳涂写', false);
+  ui.showToast('重新揉好了一团陶土');
+}
+
 ui = new UI({
   appearance,
+  onChange: () => storage.scheduleSave(),
+  onReset: () => { confirmEl.hidden = false; },
   onModeChange: (mode) => {
     gesture.setPointerMode(mode);
     ui.setStatus(mode === 'paint' ? `上色模式 · ${ui.brushName()}，拖动涂写` : '按住屏幕拖动即可塑形');
@@ -69,17 +98,18 @@ ui = new UI({
   },
 });
 
-
-
-document.getElementById('broken-restart').addEventListener('click', () => {
-  clay.reset();
-  scene.syncClay();
-  brokenEl.hidden = true;
-  ui.setStatus('双指捏合塑形 · 握拳涂写', false);
-  ui.showToast('重新揉好了一团陶土');
-});
+document.getElementById('confirm-cancel').addEventListener('click', () => { confirmEl.hidden = true; });
+document.getElementById('confirm-ok').addEventListener('click', resetClay);
+document.getElementById('broken-restart').addEventListener('click', resetClay);
 
 window.addEventListener('resize', () => scene.resize());
+
+const restored = storage.restore();
+if (restored) {
+  scene.syncClay();
+  ui.syncBrush();
+  ui.syncTextures();
+}
 
 const STATUS = {
   compress: ['正在压缩 · 变细', true],
@@ -103,7 +133,6 @@ function loop(now) {
 }
 
 function tick(dt) {
-
   if (photoActive) {
     scene.update(dt);
     scene.render();
@@ -112,15 +141,19 @@ function tick(dt) {
 
   if (!clay.broken) {
     const cmd = gesture.poll();
+    let changed = false;
     if (cmd.paint && cmd.paintTo) {
       appearance.paintStroke(cmd.paintFrom, cmd.paintTo);
+      changed = true;
     }
     const sculptT = cmd.anchorT ?? cmd.t;
     if (cmd.active && (cmd.dRadius || cmd.dHeight)) {
       clay.deform(sculptT, cmd.dRadius);
       clay.stretch(sculptT, cmd.dHeight);
       scene.syncClay();
+      changed = true;
       if (clay.broken) {
+        storage.clear();
         brokenEl.hidden = false;
         scene.setActionPoint(sculptT, false, false);
         ui.updateReticle({ visible: false, active: false, paint: false });
@@ -130,6 +163,7 @@ function tick(dt) {
         return;
       }
     }
+    if (changed) storage.scheduleSave();
 
     scene.setActionPoint(sculptT, cmd.active, cmd.visible && !cmd.paint);
     ui.updateReticle(cmd);

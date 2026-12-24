@@ -15,12 +15,15 @@ const TEXTURES = [
   { key: 'glaze', name: '釉面光泽', desc: '温润透亮的釉感' },
 ];
 
+import { comicMarkup } from './comic.js';
+
 export class UI {
-  constructor({ appearance, onHandToggle, onPhoto, onModeChange }) {
+  constructor({ appearance, onHandToggle, onPhoto, onModeChange, onChange }) {
     this.appearance = appearance;
     this.onHandToggle = onHandToggle;
     this.onPhoto = onPhoto;
     this.onModeChange = onModeChange;
+    this.onChange = onChange;
     this.pointerMode = 'sculpt';
 
     this.status = document.getElementById('status');
@@ -41,8 +44,10 @@ export class UI {
     this._buildSwatches();
     this._buildBrushToggles();
     this._buildTextures();
+    document.getElementById('comic-steps').innerHTML = comicMarkup();
     this._bind();
     this.syncBrush();
+    this.syncTextures();
   }
 
   _buildSwatches() {
@@ -58,6 +63,7 @@ export class UI {
         this.appearance.setBrushColor(hex);
         document.getElementById('custom-color').value = hex;
         this.syncBrush();
+        this.onChange?.();
       });
       host.appendChild(btn);
       this.swatches.push({ hex, btn });
@@ -66,6 +72,7 @@ export class UI {
     document.getElementById('custom-color').addEventListener('input', (e) => {
       this.appearance.setBrushColor(e.target.value);
       this.syncBrush();
+      this.onChange?.();
     });
   }
 
@@ -77,12 +84,14 @@ export class UI {
     this.speckleItem.addEventListener('click', () => {
       this.appearance.speckleBrush = !this.appearance.speckleBrush;
       this.syncBrush();
+      this.onChange?.();
     });
     host.appendChild(this.speckleItem);
   }
 
   _buildTextures() {
     const host = document.getElementById('texture-toggles');
+    this.textureItems = [];
     TEXTURES.forEach(({ key, name, desc }) => {
       const item = document.createElement('div');
       item.className = 'texture-item' + (this.appearance.textures[key] ? ' on' : '');
@@ -91,8 +100,10 @@ export class UI {
         const next = !this.appearance.textures[key];
         this.appearance.setTexture(key, next);
         item.classList.toggle('on', next);
+        this.onChange?.();
       });
       host.appendChild(item);
+      this.textureItems.push({ key, item });
     });
   }
 
@@ -114,6 +125,11 @@ export class UI {
     });
     document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => this.closePanels()));
     this.handToggle.addEventListener('click', () => this.onHandToggle());
+    document.getElementById('btn-guide').addEventListener('click', () => {
+      this.closePanels();
+      this.intro.hidden = false;
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => this.onReset?.());
 
     document.getElementById('intro-start').addEventListener('click', () => {
       this.hideIntro();
@@ -137,6 +153,13 @@ export class UI {
       btn.classList.toggle('selected', hex.toLowerCase() === current);
     });
     this.speckleItem.classList.toggle('on', this.appearance.speckleBrush);
+    document.getElementById('custom-color').value = this.appearance.color;
+  }
+
+  syncTextures() {
+    this.textureItems?.forEach(({ key, item }) => {
+      item.classList.toggle('on', !!this.appearance.textures[key]);
+    });
   }
 
   brushName() {

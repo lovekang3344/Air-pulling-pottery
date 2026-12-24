@@ -133,6 +133,22 @@ html, body {
 .brand h1 { margin: 0; font-size: 17px; letter-spacing: 0.06em; }
 .brand p { margin: 1px 0 0; font-size: 11px; color: var(--ink-soft); }
 
+.top-actions { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.icon-btn {
+  width: 34px; height: 34px;
+  border: 1px solid rgba(143, 75, 51, 0.18);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--clay-deep);
+  font-size: 17px;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.icon-btn:active { transform: scale(0.94); }
+
 .chip-btn {
   pointer-events: auto;
   display: inline-flex;
@@ -309,11 +325,15 @@ html, body {
 .intro-badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(194, 107, 74, 0.14); color: var(--clay-deep); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; }
 .intro-card h2 { margin: 12px 0 6px; font-size: 21px; line-height: 1.35; }
 .intro-sub { margin: 0 0 18px; font-size: 13px; color: var(--ink-soft); line-height: 1.6; }
-.intro-steps { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 11px; }
-.intro-steps li { display: flex; gap: 11px; align-items: flex-start; }
-.step-num { width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: var(--clay); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
-.intro-steps strong { font-size: 13px; }
-.intro-steps small { display: block; font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
+.intro-card { max-height: 92vh; overflow-y: auto; }
+.comic-steps { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.comic-panel { display: flex; align-items: center; gap: 11px; }
+.comic-fig { width: 92px; flex-shrink: 0; }
+.comic-fig svg { width: 100%; height: auto; display: block; }
+.comic-text { display: flex; gap: 9px; align-items: flex-start; }
+.comic-num { width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; background: var(--clay); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.comic-text strong { font-size: 13px; }
+.comic-text small { display: block; font-size: 11px; color: var(--ink-soft); margin-top: 2px; line-height: 1.45; }
 .privacy-note { margin: 0 0 18px; padding: 9px 11px; border-radius: 10px; background: rgba(99, 168, 120, 0.1); color: #4d6b55; font-size: 11px; line-height: 1.55; }
 .intro-actions { display: flex; gap: 10px; }
 .intro-actions button { flex: 1; padding: 12px 8px; border-radius: 13px; font-size: 13px; font-weight: 700; border: 0; cursor: pointer; }
