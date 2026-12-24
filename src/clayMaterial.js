@@ -86,26 +86,34 @@ export class ClayAppearance {
     if (dx < -W / 2) dx += W;
     const dy = vy - uy;
     const dist = Math.hypot(dx, dy);
-    const steps = Math.max(1, Math.ceil(dist / 10));
+    const avgScale = Math.min(
+      ((a.scaleU ?? 1) + (b.scaleU ?? 1)) / 2,
+      ((a.scaleV ?? 1) + (b.scaleV ?? 1)) / 2,
+    );
+    const steps = Math.max(1, Math.ceil(dist / Math.max(4, 10 * avgScale)));
 
     for (let i = 0; i <= steps; i++) {
       const f = i / steps;
       let px = (ux + dx * f) % W;
       if (px < 0) px += W;
       const py = uy + dy * f;
-      this._dab(px, py);
+      const su = THREE.MathUtils.lerp(a.scaleU ?? 1, b.scaleU ?? 1, f);
+      const sv = THREE.MathUtils.lerp(a.scaleV ?? 1, b.scaleV ?? 1, f);
+      this._dab(px, py, su, sv);
     }
     this.composite();
   }
 
-  _dab(px, py) {
+  _dab(px, py, scaleU = 1, scaleV = 1) {
+    const rx = 22 * scaleU;
+    const ry = 17 * scaleV;
     for (const shift of [-W, 0, W]) {
       const x = px + shift;
-      if (x < -40 || x > W + 40) continue;
+      if (x < -rx - 4 || x > W + rx + 4) continue;
       if (this.speckleBrush) {
-        this._speckleDab(x, py);
+        this._speckleDab(x, py, scaleU, scaleV);
       } else {
-        const g = this.paintCtx.createRadialGradient(x, py, 2, x, py, 22);
+        const g = this.paintCtx.createRadialGradient(x, py, 2, x, py, Math.max(rx, ry));
         g.addColorStop(0, this.brushColor);
         g.addColorStop(0.75, this.brushColor);
         g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -113,20 +121,21 @@ export class ClayAppearance {
         this.paintCtx.globalAlpha = 0.85;
         this.paintCtx.fillStyle = g;
         this.paintCtx.beginPath();
-        this.paintCtx.ellipse(x, py, 22, 17, 0, 0, Math.PI * 2);
+        this.paintCtx.ellipse(x, py, rx, ry, 0, 0, Math.PI * 2);
         this.paintCtx.fill();
         this.paintCtx.restore();
       }
     }
   }
 
-  _speckleDab(x, y) {
+  _speckleDab(x, y, scaleU = 1, scaleV = 1) {
+    const spread = (scaleU + scaleV) / 2;
     for (let i = 0; i < 20; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = Math.random() * 24;
+      const r = Math.random() * 24 * spread;
       const sx = x + Math.cos(a) * r;
       const sy = y + Math.sin(a) * r * 0.75;
-      const dot = 0.7 + Math.random() * 2.1;
+      const dot = (0.7 + Math.random() * 2.1) * THREE.MathUtils.clamp(spread, 0.6, 1.4);
       this.paintCtx.fillStyle = Math.random() > 0.45
         ? `rgba(45, 28, 18, ${0.18 + Math.random() * 0.35})`
         : `rgba(255, 244, 226, ${0.18 + Math.random() * 0.35})`;

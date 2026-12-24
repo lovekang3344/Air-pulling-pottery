@@ -178,7 +178,17 @@ export class WorkshopScene {
     const phiWorld = Math.asin(THREE.MathUtils.clamp((focusX - 0.5) / screenRadius, -1, 1));
     const phiLocal = phiWorld - this.turntable.rotation.y;
     const u = ((phiLocal / (Math.PI * 2)) % 1 + 1) % 1;
-    return { u, t, index: this.clay.anchorIndex(t) };
+
+    const index = this.clay.anchorIndex(t);
+    const idx = THREE.MathUtils.clamp(Math.round(index), 0, this.clay.samples - 1);
+    const i0 = Math.max(0, idx - 1);
+    const i1 = Math.min(this.clay.samples - 1, idx + 1);
+    const dyLocal = Math.max((this.clay.ys[i1] - this.clay.ys[i0]) / (i1 - i0), 1e-4);
+    const rLocal = Math.max(this.clay.radii[idx], 0.02);
+    const scaleU = THREE.MathUtils.clamp(0.8 / rLocal, 0.35, 2.5);
+    const scaleV = THREE.MathUtils.clamp(0.0214 / dyLocal, 0.3, 2.5);
+
+    return { u, t, index, scaleU, scaleV };
   }
 
   update(dt) {
