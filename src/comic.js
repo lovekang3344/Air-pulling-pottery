@@ -21,11 +21,19 @@ function clayPot(cx, baseY, scale = 1, path = null) {
 }
 
 function handPinch(cx, cy) {
-  return `<g transform="translate(${cx} ${cy})" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="#f3d9bd">
-    <path d="M -10 20 L -10 4 C -10 -2 -4 -4 -1 -1 L 2 2 L 6 -2 C 9 -5 14 -3 14 2 L 14 20 Z"/>
-    <path d="M -1 -1 L 4 -8" fill="none"/>
-    <circle cx="4" cy="-8" r="2.2" fill="${ACCENT}" stroke="none"/>
-    <circle cx="-1" cy="-1" r="2.2" fill="${ACCENT}" stroke="none"/>
+  const fingers = [
+    [2, 4, 3, -15],
+    [7, 4, 10, -12],
+    [12, 6, 16, -6],
+  ];
+  const outline = fingers.map(([x1, y1, x2, y2]) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`).join('');
+  return `<g transform="translate(${cx} ${cy})" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="${INK}" stroke-width="6.5" fill="none">${outline}</g>
+    <g stroke="#f3d9bd" stroke-width="3.5" fill="none">${outline}</g>
+    <path d="M -9 20 C -11 12 -10 5 -6 2 L 10 2 C 13 6 13 14 11 20 Z" fill="#f3d9bd" stroke="${INK}" stroke-width="2"/>
+    <circle cx="-7" cy="-4" r="6.2" fill="none" stroke="${INK}" stroke-width="6.5"/>
+    <circle cx="-7" cy="-4" r="6.2" fill="none" stroke="#f3d9bd" stroke-width="3.6"/>
+    <circle cx="-3" cy="-9" r="2.3" fill="${ACCENT}"/>
   </g>`;
 }
 
@@ -54,13 +62,15 @@ function arrow(x1, y1, x2, y2) {
 
 export const COMIC_PANELS = [
   {
-    title: '双指捏合抓握',
-    desc: '拇指与食指捏住，锁定陶坯上的作用点',
+    title: 'OK 手势抓握',
+    desc: '拇指食指圈成 OK，锁定陶坯上的作用点',
     svg: frame(`
-      ${clayPot(60, 78)}
-      <ellipse cx="60" cy="44" rx="17" ry="4.5" fill="none" stroke="${ACCENT}" stroke-width="2" stroke-dasharray="3 2"/>
-      ${handPinch(60, 22)}
-      <circle cx="60" cy="14" r="3" fill="${ACCENT}" opacity="0.8"/>
+      ${clayPot(60, 80, 0.88)}
+      <ellipse cx="60" cy="48" rx="15" ry="4" fill="none" stroke="${ACCENT}" stroke-width="2" stroke-dasharray="3 2"/>
+      ${handPinch(46, 24)}
+      <rect x="78" y="8" width="32" height="17" rx="8" fill="${ACCENT}"/>
+      <text x="94" y="20" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">OK</text>
+      <path d="M 80 22 Q 68 34 64 44" fill="none" stroke="${ARROW}" stroke-width="1.6" stroke-dasharray="2 2"/>
     `),
   },
   {
