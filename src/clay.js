@@ -1,18 +1,20 @@
 import * as THREE from 'three';
 
 const SAMPLES = 64;
-const MIN_RADIUS = 0.12;
+const TIP_RADIUS = 0.012;
+const BREAK_RADIUS = 0.05;
 const MAX_RADIUS = 1.45;
 const MIN_HEIGHT = 0.85;
 const MAX_HEIGHT = 2.85;
 const MIN_DY = 0.004;
-const SIGMA_T = 0.13;
+const SIGMA_T = 0.075;
 
 export class Clay {
   constructor() {
     this.samples = SAMPLES;
     this.radii = new Float32Array(SAMPLES);
     this.ys = new Float32Array(SAMPLES);
+    this.broken = false;
     this.reset();
   }
 
@@ -21,13 +23,14 @@ export class Clay {
   }
 
   reset() {
+    this.broken = false;
     const h = 1.35;
     for (let i = 0; i < SAMPLES; i++) {
       const t = i / (SAMPLES - 1);
       this.ys[i] = t * h;
       const bulge = Math.sin(Math.PI * Math.pow(t, 0.82));
       const cap = Math.pow(Math.sin(Math.PI * (0.04 + 0.92 * t)), 0.28);
-      this.radii[i] = THREE.MathUtils.clamp((0.42 + 0.44 * bulge) * cap, MIN_RADIUS, MAX_RADIUS);
+      this.radii[i] = THREE.MathUtils.clamp((0.42 + 0.44 * bulge) * cap, TIP_RADIUS, MAX_RADIUS);
     }
   }
 
@@ -63,19 +66,44 @@ export class Clay {
   }
 
   deform(t, delta) {
-    if (!delta) return;
+    if (!delta || this.broken) return;
     const center = this.anchorIndex(t);
     const sigma = SIGMA_T * (SAMPLES - 1);
     for (let i = 0; i < SAMPLES; i++) {
       const d = (i - center) / sigma;
       const weight = Math.exp(-0.5 * d * d);
-      this.radii[i] = THREE.MathUtils.clamp(this.radii[i] + delta * weight, MIN_RADIUS, MAX_RADIUS);
+      this.radii[i] = THREE.MathUtils.clamp(this.radii[i] + delta * weight, TIP_RADIUS, MAX_RADIUS);
     }
-    this._smoothRadii();
+    this._smoothRadii(0.18);
+    this._checkBreak();
+  }
+
+  _checkBreak() {
+    for (let i = 2; i < SAMPLES - 2; i++) {
+      if (this.radii[i] >= BREAK_RADIUS) continue;
+      let upperMass = 0;
+      for (let j = i + 3; j < SAMPLES; j++) {
+        upperMass = Math.max(upperMass, this.radii[j]);
+      }
+      if (upperMass > BREAK_RADIUS * 3) {
+        this._breakAt(i);
+        return;
+      }
+    }
+  }
+
+  _breakAt(i) {
+    this.broken = true;
+    const y = this.ys[i];
+    const r = Math.max(this.radii[i] * 0.6, TIP_RADIUS);
+    for (let j = i; j < SAMPLES; j++) {
+      this.ys[j] = y + (j - i) * 1e-4;
+      this.radii[j] = r;
+    }
   }
 
   stretch(t, deltaHeight) {
-    if (!deltaHeight) return;
+    if (!deltaHeight || this.broken) return;
     const h = this.height;
     const nextH = THREE.MathUtils.clamp(h + deltaHeight, MIN_HEIGHT, MAX_HEIGHT);
     const actual = nextH - h;

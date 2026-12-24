@@ -88,6 +88,31 @@
         </div>
       </div>
 
+      <div id="broken" class="intro" hidden>
+        <div class="intro-card broken-card">
+          <div class="intro-badge">哎呀，捏断了</div>
+          <h2>中间太细，上半截掉下来了</h2>
+          <p class="intro-sub">捏尖可以，但中间收得太细就撑不住上面的陶土。重新揉一团再试试吧。</p>
+          <div class="intro-actions">
+            <button id="broken-restart" class="btn-primary" type="button">重新捏一个</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="photo-modal" class="photo-modal" hidden>
+        <div class="photo-frame">
+          <canvas id="photo-preview"></canvas>
+          <div class="photo-hint">拖动陶器调整位置 · 下方滑块调整大小</div>
+        </div>
+        <div class="photo-controls">
+          <label class="photo-scale">大小 <input id="photo-scale" type="range" min="0.35" max="1" step="0.01" value="0.7" /></label>
+          <div class="photo-actions">
+            <button id="photo-cancel" class="btn-secondary" type="button">取消</button>
+            <button id="photo-save" class="btn-primary" type="button">保存合照</button>
+          </div>
+        </div>
+      </div>
+
       <div id="toast" class="toast" hidden></div>
     </div>
     <script type="module" src="./src/main.js"></script>

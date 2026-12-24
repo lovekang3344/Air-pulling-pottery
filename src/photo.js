@@ -1,32 +1,32 @@
 const W = 1080;
 const H = 1920;
 
-function drawWorkshopBackground(ctx) {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
+function drawWorkshopBackground(ctx, w, h) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, '#f8efe2');
   g.addColorStop(0.52, '#f0dfc9');
   g.addColorStop(1, '#e3c9ab');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, w, h);
 
-  const glow = ctx.createRadialGradient(W * 0.3, H * 0.12, 10, W * 0.3, H * 0.12, W * 0.8);
+  const glow = ctx.createRadialGradient(w * 0.3, h * 0.12, 10, w * 0.3, h * 0.12, w * 0.8);
   glow.addColorStop(0, 'rgba(255, 246, 228, 0.9)');
   glow.addColorStop(1, 'rgba(255, 246, 228, 0)');
   ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, w, h);
 }
 
-function drawCoverMirrored(ctx, video) {
+function drawCoverMirrored(ctx, video, w, h) {
   const vw = video.videoWidth;
   const vh = video.videoHeight;
   if (!vw || !vh) return false;
-  const s = Math.max(W / vw, H / vh);
+  const s = Math.max(w / vw, h / vh);
   const dw = vw * s;
   const dh = vh * s;
   ctx.save();
-  ctx.translate(W, 0);
+  ctx.translate(w, 0);
   ctx.scale(-1, 1);
-  ctx.drawImage(video, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  ctx.drawImage(video, (w - dw) / 2, (h - dh) / 2, dw, dh);
   ctx.restore();
   return true;
 }
@@ -62,70 +62,137 @@ function download(canvas) {
   });
 }
 
-export async function takePhoto({ scene, reticle }) {
-  const prevRing = scene.actionRing.visible;
-  const prevReticleOpacity = reticle.style.opacity;
-  scene.actionRing.visible = false;
-  reticle.style.opacity = '0';
-
-  let stream = null;
-  let video = null;
+function composite(ctx, w, h, video, scene, placement) {
   let hasPortrait = false;
-
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 1080 }, height: { ideal: 1920 } },
-      audio: false,
-    });
-    video = document.createElement('video');
-    video.autoplay = true;
-    video.playsInline = true;
-    video.muted = true;
-    video.srcObject = stream;
-    await video.play();
-    await waitForFrame(video);
-  } catch {
-    if (stream) stream.getTracks().forEach((t) => t.stop());
-    stream = null;
-    video = null;
+  if (video && video.readyState >= 2) {
+    hasPortrait = drawCoverMirrored(ctx, video, w, h);
+  }
+  if (!hasPortrait) {
+    drawWorkshopBackground(ctx, w, h);
+  } else {
+    const wash = ctx.createLinearGradient(0, h * 0.4, 0, h);
+    wash.addColorStop(0, 'rgba(243, 230, 214, 0)');
+    wash.addColorStop(1, 'rgba(243, 230, 214, 0.28)');
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, w, h);
   }
 
-  try {
+  const src = scene.renderer.domElement;
+  const base = Math.min(w / src.width, (h * 0.72) / src.height);
+  const s = base * placement.scale;
+  const dw = src.width * s;
+  const dh = src.height * s;
+  ctx.drawImage(src, placement.x * w - dw / 2, placement.y * h - dh / 2, dw, dh);
+
+  ctx.fillStyle = 'rgba(74, 52, 42, 0.72)';
+  ctx.font = `600 ${Math.round(w * 0.031)}px -apple-system, "PingFang SC", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('空气捏陶', w / 2, h - w * 0.09);
+  return hasPortrait;
+}
+
+export class PhotoPreview {
+  constructor({ scene, onStateChange, onSaved }) {
+    this.scene = scene;
+    this.onStateChange = onStateChange;
+    this.onSaved = onSaved;
+    this.modal = document.getElementById('photo-modal');
+    this.canvas = document.getElementById('photo-preview');
+    this.ctx = this.canvas.getContext('2d');
+    this.scaleInput = document.getElementById('photo-scale');
+    this.placement = { x: 0.5, y: 0.6, scale: 0.7 };
+    this.stream = null;
+    this.video = null;
+    this.raf = 0;
+    this.dragging = false;
+    this.canvas.width = 540;
+    this.canvas.height = 960;
+
+    this.scaleInput.addEventListener('input', (e) => {
+      this.placement.scale = parseFloat(e.target.value);
+    });
+    document.getElementById('photo-cancel').addEventListener('click', () => this.close());
+    document.getElementById('photo-save').addEventListener('click', () => this.save());
+    this._bindDrag();
+  }
+
+  _bindDrag() {
+    const toNorm = (e) => {
+      const r = this.canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - r.left) / r.width,
+        y: (e.clientY - r.top) / r.height,
+      };
+    };
+    this.canvas.addEventListener('pointerdown', (e) => {
+      this.dragging = true;
+      this.canvas.setPointerCapture(e.pointerId);
+      const p = toNorm(e);
+      this.placement.x = Math.max(0.15, Math.min(0.85, p.x));
+      this.placement.y = Math.max(0.15, Math.min(0.85, p.y));
+    });
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (!this.dragging) return;
+      const p = toNorm(e);
+      this.placement.x = Math.max(0.15, Math.min(0.85, p.x));
+      this.placement.y = Math.max(0.15, Math.min(0.85, p.y));
+    });
+    const stop = () => { this.dragging = false; };
+    this.canvas.addEventListener('pointerup', stop);
+    this.canvas.addEventListener('pointercancel', stop);
+  }
+
+  async open() {
+    this.placement = { x: 0.5, y: 0.6, scale: 0.7 };
+    this.scaleInput.value = '0.7';
+    this.modal.hidden = false;
+    this.onStateChange?.(true);
+    this._loop();
+
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1080 }, height: { ideal: 1920 } },
+        audio: false,
+      });
+      this.video = document.createElement('video');
+      this.video.autoplay = true;
+      this.video.playsInline = true;
+      this.video.muted = true;
+      this.video.srcObject = this.stream;
+      await this.video.play();
+      await waitForFrame(this.video);
+    } catch {
+      this._stopStream();
+    }
+  }
+
+  _loop() {
+    composite(this.ctx, this.canvas.width, this.canvas.height, this.video, this.scene, this.placement);
+    this.raf = requestAnimationFrame(() => this._loop());
+  }
+
+  async save() {
     const out = document.createElement('canvas');
     out.width = W;
     out.height = H;
-    const ctx = out.getContext('2d');
+    const hasPortrait = composite(out.getContext('2d'), W, H, this.video, this.scene, this.placement);
+    await download(out);
+    this.close();
+    this.onSaved?.(hasPortrait);
+  }
 
-    if (video) {
-      hasPortrait = drawCoverMirrored(ctx, video);
+  _stopStream() {
+    if (this.stream) {
+      this.stream.getTracks().forEach((t) => t.stop());
+      this.stream = null;
     }
-    if (!hasPortrait) {
-      drawWorkshopBackground(ctx);
-    } else {
-      const wash = ctx.createLinearGradient(0, H * 0.4, 0, H);
-      wash.addColorStop(0, 'rgba(243, 230, 214, 0)');
-      wash.addColorStop(1, 'rgba(243, 230, 214, 0.28)');
-      ctx.fillStyle = wash;
-      ctx.fillRect(0, 0, W, H);
-    }
+    this.video = null;
+  }
 
-    scene.render();
-    const src = scene.renderer.domElement;
-    const scale = Math.min(W / src.width, (H * 0.7) / src.height);
-    const dw = src.width * scale;
-    const dh = src.height * scale;
-    ctx.drawImage(src, (W - dw) / 2, H * 0.26, dw, dh);
-
-    ctx.fillStyle = 'rgba(74, 52, 42, 0.72)';
-    ctx.font = '600 34px -apple-system, "PingFang SC", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('空气捏陶', W / 2, H - 96);
-
-    const ok = await download(out);
-    return { saved: ok, withPortrait: hasPortrait };
-  } finally {
-    if (stream) stream.getTracks().forEach((t) => t.stop());
-    scene.actionRing.visible = prevRing;
-    reticle.style.opacity = prevReticleOpacity;
+  close() {
+    cancelAnimationFrame(this.raf);
+    this._stopStream();
+    this.modal.hidden = true;
+    this.onStateChange?.(false);
   }
 }

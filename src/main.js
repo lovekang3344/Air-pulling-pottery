@@ -3,7 +3,7 @@ import { ClayAppearance } from './clayMaterial.js';
 import { WorkshopScene } from './scene.js';
 import { GestureController } from './gesture.js';
 import { UI } from './ui.js';
-import { takePhoto } from './photo.js';
+import { PhotoPreview } from './photo.js';
 
 const canvas = document.getElementById('stage');
 const clay = new Clay();
@@ -11,10 +11,28 @@ const appearance = new ClayAppearance();
 const scene = new WorkshopScene(canvas, clay, appearance);
 
 let ui;
+let photoActive = false;
+const brokenEl = document.getElementById('broken');
+
 const gesture = new GestureController({
   canvas,
   scene,
   onModeChange: (mode) => ui?.setHandState(mode === 'hand' ? 'on' : 'off'),
+});
+
+const photo = new PhotoPreview({
+  scene,
+  onStateChange: (active) => {
+    photoActive = active;
+    if (active) {
+      scene.setActionPoint(0, false, false);
+      ui.updateReticle({ visible: false, active: false, paint: false });
+      ui.closePanels();
+    }
+  },
+  onSaved: (hasPortrait) => {
+    ui.showToast(hasPortrait ? '合照已保存到本地' : '已保存陶器作品图', 3200);
+  },
 });
 
 ui = new UI({
@@ -41,17 +59,24 @@ ui = new UI({
       ui.showToast(`${err?.message || '无法开启摄像头'}，可改用手指拖动`, 4500);
     }
   },
-  onPhoto: async () => {
-    ui.showToast('正在生成合照…', 1200);
-    try {
-      const result = await takePhoto({ scene, reticle: ui.reticle });
-      ui.showToast(result.withPortrait
-        ? '合照已保存到本地'
-        : '已保存陶器作品图 · 授权摄像头可拍人器同框合照', 3200);
-    } catch {
-      ui.showToast('保存失败，请重试');
+  onPhoto: () => {
+    if (clay.broken) {
+      ui.showToast('先重新捏一个陶坯再合照吧');
+      return;
     }
+    ui.closePanels();
+    photo.open();
   },
+});
+
+
+
+document.getElementById('broken-restart').addEventListener('click', () => {
+  clay.reset();
+  scene.syncClay();
+  brokenEl.hidden = true;
+  ui.setStatus('双指捏合塑形 · 握拳涂写', false);
+  ui.showToast('重新揉好了一团陶土');
 });
 
 window.addEventListener('resize', () => scene.resize());
@@ -70,31 +95,50 @@ function loop(now) {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
 
-  const cmd = gesture.poll();
-  if (cmd.paint && cmd.paintTo) {
-    appearance.paintStroke(cmd.paintFrom, cmd.paintTo);
-  }
-  const sculptT = cmd.anchorT ?? cmd.t;
-  if (cmd.active && (cmd.dRadius || cmd.dHeight)) {
-    clay.deform(sculptT, cmd.dRadius);
-    clay.stretch(sculptT, cmd.dHeight);
-    scene.syncClay();
+  if (photoActive) {
+    scene.update(dt);
+    scene.render();
+    requestAnimationFrame(loop);
+    return;
   }
 
-  scene.setActionPoint(sculptT, cmd.active, cmd.visible && !cmd.paint);
-  ui.updateReticle(cmd);
+  if (!clay.broken) {
+    const cmd = gesture.poll();
+    if (cmd.paint && cmd.paintTo) {
+      appearance.paintStroke(cmd.paintFrom, cmd.paintTo);
+    }
+    const sculptT = cmd.anchorT ?? cmd.t;
+    if (cmd.active && (cmd.dRadius || cmd.dHeight)) {
+      clay.deform(sculptT, cmd.dRadius);
+      clay.stretch(sculptT, cmd.dHeight);
+      scene.syncClay();
+      if (clay.broken) {
+        brokenEl.hidden = false;
+        scene.setActionPoint(sculptT, false, false);
+        ui.updateReticle({ visible: false, active: false, paint: false });
+        ui.setStatus('捏断了', false);
+        scene.update(dt);
+        scene.render();
+        requestAnimationFrame(loop);
+        return;
+      }
+    }
 
-  if (cmd.paint) {
-    ui.setStatus(`正在涂写 · ${ui.brushName()}，松开手掌即停`, true);
-  } else if (cmd.kind !== 'idle') {
-    const [text, active] = STATUS[cmd.kind] || ['', false];
-    if (text) ui.setStatus(text, active);
-  } else if (cmd.mode === 'hand') {
-    ui.setStatus('双指捏合塑形 · 握拳涂写', false);
-  } else if (!cmd.visible) {
-    ui.setStatus(gesture.pointerMode === 'paint'
-      ? `上色模式 · ${ui.brushName()}，拖动涂写`
-      : '按住屏幕拖动即可塑形', false);
+    scene.setActionPoint(sculptT, cmd.active, cmd.visible && !cmd.paint);
+    ui.updateReticle(cmd);
+
+    if (cmd.paint) {
+      ui.setStatus(`正在涂写 · ${ui.brushName()}，松开手掌即停`, true);
+    } else if (cmd.kind !== 'idle') {
+      const [text, active] = STATUS[cmd.kind] || ['', false];
+      if (text) ui.setStatus(text, active);
+    } else if (cmd.mode === 'hand') {
+      ui.setStatus('双指捏合塑形 · 握拳涂写', false);
+    } else if (!cmd.visible) {
+      ui.setStatus(gesture.pointerMode === 'paint'
+        ? `上色模式 · ${ui.brushName()}，拖动涂写`
+        : '按住屏幕拖动即可塑形', false);
+    }
   }
 
   scene.update(dt);
